@@ -35,9 +35,9 @@ const BADGE_KINDS = [
 ];
 const DEFAULT_BADGES = [
   { id: 'member', name: 'Member', icon: '☕', desc: 'Join the LPU Baristas\' Association.', kind: 'always', value: '' },
-  { id: 'officer', name: 'Officer', icon: '🛡️', desc: 'Serve as an officer of the association.', kind: 'category', value: 'Officer' },
-  { id: 'committee', name: 'Committee', icon: '🎗️', desc: 'Serve in one of the committees.', kind: 'category', value: 'Committee' },
-  { id: 'execomm', name: 'Execomm', icon: '💼', desc: 'Serve on the executive committee.', kind: 'category', value: 'Execomm' },
+  { id: 'officer', name: 'Officer', icon: '🛡️', desc: 'Serve as an officer of the association. Yours to keep after your term.', kind: 'category', value: 'Officer' },
+  { id: 'committee', name: 'Committee', icon: '🎗️', desc: 'Serve in one of the committees. Yours to keep after your term.', kind: 'category', value: 'Committee' },
+  { id: 'execomm', name: 'Execomm', icon: '💼', desc: 'Serve on the executive committee. Yours to keep after your term.', kind: 'category', value: 'Execomm' },
   { id: 'alumni', name: 'Alumni', icon: '🎓', desc: 'Be recognised as an LBA alumnus.', kind: 'category', value: 'Alumni' },
   { id: 'veteran', name: 'Veteran', icon: '🏅', desc: 'Stay with LBA for one school year or more.', kind: 'years', value: 1 },
   { id: 'vol1', name: 'Volunteer', icon: '🤚', desc: 'Join your first volunteer shift at an event.', kind: 'volunteer', value: 1 },
@@ -414,6 +414,8 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
   const yearsInLBA = (() => { const n = parseInt(String(profile.memberId || '').substring(3, 5), 10); return isNaN(n) ? 0 : Math.max(0, new Date().getFullYear() - 2000 - n); })();
   const mcDone = [1, 2, 3, 4, 5].filter(id => masterclassData.moduleAttendees?.[id]?.includes(profile.memberId));
   const mcMasterEarned = mcDone.includes(1) && mcDone.includes(2) && [3, 4, 5].filter(id => mcDone.includes(id)).length >= 2;
+  const bfDone = useRef(new Set());
+  useEffect(() => { if (!isOfficer || !members || !members.length) return; const SP = ['Officer', 'Committee', 'Execomm', 'Alumni']; const todo = members.filter(m => m && (m.id || m.memberId) && SP.includes(m.positionCategory) && !(Array.isArray(m.categoriesHeld) && m.categoriesHeld.includes(m.positionCategory)) && !bfDone.current.has((m.id || m.memberId) + '|' + m.positionCategory)); if (!todo.length) return; todo.forEach(m => bfDone.current.add((m.id || m.memberId) + '|' + m.positionCategory)); (async () => { for (const m of todo) { try { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', m.id || m.memberId), { categoriesHeld: arrayUnion(m.positionCategory) }); } catch (e) {} } })(); }, [members, isOfficer]);
   const badgeStatusFor = (m, b) => {
     const v = Number(b.value) || 0; const id = m.memberId;
     const vol = (events || []).reduce((acc, ev) => (!ev.isVolunteer || !ev.shifts) ? acc : acc + ev.shifts.filter(sh => sh.volunteers?.includes(id)).length, 0);
@@ -423,7 +425,7 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
     const acc = Array.isArray(m.accolades) ? m.accolades.map(a => String(a).trim().toLowerCase()) : [];
     switch (b.kind) {
       case 'always': return { earned: true, note: '' };
-      case 'category': return { earned: String(m.positionCategory || '').toLowerCase() === String(b.value || '').toLowerCase(), note: '' };
+      case 'category': return { earned: String(m.positionCategory || '').toLowerCase() === String(b.value || '').toLowerCase() || (Array.isArray(m.categoriesHeld) && m.categoriesHeld.some(c => String(c).toLowerCase() === String(b.value || '').toLowerCase())), note: '' };
       case 'years': return { earned: yrs >= v, note: `${Math.min(yrs, v)} / ${v} yr` };
       case 'volunteer': return { earned: vol >= v, note: `${Math.min(vol, v)} / ${v} shifts` };
       case 'modules': return { earned: done.length >= v, note: `${Math.min(done.length, v)} / ${v} modules` };
@@ -438,12 +440,12 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
     const byBadge = (badgeDefs || []).map(b => ({ b, holders: rows.filter(r => r.st.find(x => x.b.id === b.id && x.earned)).map(r => r.m) }));
     return { rows, byBadge };
   }, [members, events, badgeDefs, masterclassData, isOfficer, isCare]);
-  const handleToggleBadgeAward = async (m, b, award) => { try { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', m.id || m.memberId), { accolades: award ? arrayUnion(b.name) : arrayRemove(b.name) }); logAction("Badge", `${award ? 'Awarded' : 'Removed'} "${b.name}" ${award ? 'to' : 'from'} ${m.name}`); } catch (e) { alert("Could not update the badge. Only officers can award badges."); } };
+  const handleToggleBadgeAward = async (m, b, award) => { try { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', m.id || m.memberId), b.kind === 'category' ? { categoriesHeld: award ? arrayUnion(b.value) : arrayRemove(b.value) } : { accolades: award ? arrayUnion(b.name) : arrayRemove(b.name) }); logAction("Badge", `${award ? 'Awarded' : 'Removed'} "${b.name}" ${award ? 'to' : 'from'} ${m.name}`); } catch (e) { alert("Could not update the badge. Only officers can award badges."); } };
   const badgeStatus = (b) => {
     const v = Number(b.value) || 0; const acc = Array.isArray(profile.accolades) ? profile.accolades.map(a => String(a).trim().toLowerCase()) : [];
     switch (b.kind) {
       case 'always': return { earned: true, note: '' };
-      case 'category': return { earned: String(profile.positionCategory || '').toLowerCase() === String(b.value || '').toLowerCase(), note: '' };
+      case 'category': return { earned: String(profile.positionCategory || '').toLowerCase() === String(b.value || '').toLowerCase() || (Array.isArray(profile.categoriesHeld) && profile.categoriesHeld.some(c => String(c).toLowerCase() === String(b.value || '').toLowerCase())), note: '' };
       case 'years': return { earned: yearsInLBA >= v, note: `${Math.min(yearsInLBA, v)} / ${v} year${v === 1 ? '' : 's'}` };
       case 'volunteer': return { earned: volunteerCount >= v, note: `${Math.min(volunteerCount, v)} / ${v} shifts` };
       case 'modules': return { earned: mcDone.length >= v, note: `${Math.min(mcDone.length, v)} / ${v} modules` };
@@ -660,7 +662,8 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
           memberId: newId, 
           role: cat === 'Officer' ? 'admin' : (target.role === 'superadmin' ? 'superadmin' : 'member'), 
           paymentStatus: ['Officer', 'Committee', 'Alumni', 'Execomm'].includes(cat) ? 'exempt' : target.paymentStatus, 
-          committee: cat === 'Committee' ? normCommittee(committee) : "" 
+          committee: cat === 'Committee' ? normCommittee(committee) : "",
+          categoriesHeld: Array.from(new Set([...(Array.isArray(target.categoriesHeld) ? target.categoriesHeld : []), target.positionCategory, cat].filter(c => ['Officer', 'Committee', 'Execomm', 'Alumni'].includes(c))))
       }; 
       if (newId !== targetId) await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', targetId)); 
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', newId), { ...target, ...updates }); 
@@ -1804,7 +1807,7 @@ const handleResetPassword = async (memberId, email, name) => {
                         <div className="space-y-2">{shown.map(r => { const open = bdgOpen === r.m.memberId; const got = r.earned.filter(x => x.b.kind !== 'always'); return (
                             <div key={r.m.memberId} className="bg-white rounded-2xl border border-amber-100">
                                 <button onClick={() => setBdgOpen(open ? null : r.m.memberId)} className="w-full flex items-center gap-3 p-4 text-left"><div className="flex-1 min-w-0"><p className="font-black text-xs uppercase truncate">{r.m.name}</p><p className="text-[9px] font-bold text-gray-400 uppercase">{r.m.memberId}</p></div><div className="flex gap-1 flex-wrap justify-end max-w-[45%]">{got.slice(0, 8).map(x => <span key={x.b.id} title={x.b.name} className="text-lg">{x.b.icon}</span>)}{got.length === 0 && <span className="text-[9px] font-black uppercase text-gray-300">None yet</span>}</div><span className="text-[10px] font-black uppercase bg-amber-100 text-amber-800 px-2 py-1 rounded-full">{got.length}</span><ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`}/></button>
-                                {open && (<div className="border-t border-amber-50 p-4 grid grid-cols-1 sm:grid-cols-2 gap-2">{r.st.filter(x => x.b.kind !== 'always').map(x => (<div key={x.b.id} className={`flex items-center gap-3 p-3 rounded-xl border ${x.earned ? 'bg-amber-50 border-amber-200' : 'bg-gray-50 border-gray-100'}`}><span className={`text-2xl ${x.earned ? '' : 'grayscale opacity-40'}`}>{x.b.icon}</span><div className="flex-1 min-w-0"><p className="text-[11px] font-black uppercase truncate">{x.b.name}</p><p className="text-[9px] font-bold text-gray-400 uppercase">{x.earned ? 'Earned' : (x.note || 'Not yet')}</p></div>{isOfficer && x.b.kind === 'manual' && (<button onClick={() => handleToggleBadgeAward(r.m, x.b, !x.earned)} className="text-[9px] font-black uppercase text-amber-700 hover:underline">{x.earned ? 'Remove' : 'Award'}</button>)}</div>))}</div>)}
+                                {open && (<div className="border-t border-amber-50 p-4 grid grid-cols-1 sm:grid-cols-2 gap-2">{r.st.filter(x => x.b.kind !== 'always').map(x => (<div key={x.b.id} className={`flex items-center gap-3 p-3 rounded-xl border ${x.earned ? 'bg-amber-50 border-amber-200' : 'bg-gray-50 border-gray-100'}`}><span className={`text-2xl ${x.earned ? '' : 'grayscale opacity-40'}`}>{x.b.icon}</span><div className="flex-1 min-w-0"><p className="text-[11px] font-black uppercase truncate">{x.b.name}</p><p className="text-[9px] font-bold text-gray-400 uppercase">{x.earned ? 'Earned' : (x.note || 'Not yet')}</p></div>{isOfficer && (x.b.kind === 'manual' || (x.b.kind === 'category' && String(r.m.positionCategory || '').toLowerCase() !== String(x.b.value || '').toLowerCase())) && (<button onClick={() => handleToggleBadgeAward(r.m, x.b, !x.earned)} className="text-[9px] font-black uppercase text-amber-700 hover:underline">{x.earned ? 'Remove' : 'Award'}</button>)}</div>))}</div>)}
                             </div>); })}{shown.length === 0 && <p className="text-center text-[11px] font-bold text-gray-400 uppercase py-6">No members found.</p>}</div>
                     </>) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{byBadge.filter(x => x.b.kind !== 'always').map(({ b, holders }) => (<details key={b.id} className="bg-white rounded-2xl border border-amber-100 p-4"><summary className="cursor-pointer flex items-center gap-3 list-none"><span className="text-3xl">{b.icon}</span><div className="flex-1 min-w-0"><p className="font-black text-xs uppercase">{b.name}</p><p className="text-[10px] font-bold text-gray-500">{b.desc}</p></div><span className="text-[10px] font-black uppercase bg-amber-100 text-amber-800 px-3 py-1 rounded-full">{holders.length} earned</span></summary><p className="mt-3 text-[11px] font-bold text-gray-600">{holders.length ? holders.map(h => h.name).join(', ') : 'Nobody has earned this yet.'}</p></details>))}</div>
