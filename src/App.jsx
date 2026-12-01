@@ -440,7 +440,7 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
     const byBadge = (badgeDefs || []).map(b => ({ b, holders: rows.filter(r => r.st.find(x => x.b.id === b.id && x.earned)).map(r => r.m) }));
     return { rows, byBadge };
   }, [members, events, badgeDefs, masterclassData, isOfficer, isCare]);
-  const handleToggleBadgeAward = async (m, b, award) => { try { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', m.id || m.memberId), b.kind === 'category' ? { categoriesHeld: award ? arrayUnion(b.value) : arrayRemove(b.value) } : { accolades: award ? arrayUnion(b.name) : arrayRemove(b.name) }); logAction("Badge", `${award ? 'Awarded' : 'Removed'} "${b.name}" ${award ? 'to' : 'from'} ${m.name}`); } catch (e) { alert("Could not update the badge. Only officers can award badges."); } };
+  const handleToggleBadgeAward = async (m, b, award) => { try { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', m.id || m.memberId), b.kind === 'category' ? { categoriesHeld: award ? arrayUnion(b.value) : arrayRemove(b.value) } : { accolades: award ? arrayUnion(b.name) : arrayRemove(b.name) }); logAction("Badge", `${award ? 'Awarded' : 'Removed'} "${b.name}" ${award ? 'to' : 'from'} ${m.name}`); } catch (e) { alert("Could not update the badge (" + ((e && (e.code || e.message)) || "error") + "). Only officers can award badges, and only on their own members' records."); } };
   const badgeStatus = (b) => {
     const v = Number(b.value) || 0; const acc = Array.isArray(profile.accolades) ? profile.accolades.map(a => String(a).trim().toLowerCase()) : [];
     switch (b.kind) {
@@ -535,7 +535,7 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
   useEffect(() => {
       if (!user) return;
       const unsubProfile = onSnapshot(doc(db, 'artifacts', appId, 'public', 'data', 'registry', profile.memberId), (docSnap) => { if (docSnap.exists()) { const data = docSnap.data(); if (JSON.stringify(data) !== JSON.stringify(profile)) { setProfile(data); localStorage.setItem('lba_profile', JSON.stringify(data)); } } });
-      let unsubReg = () => {}; if (isOfficer || isCare) { unsubReg = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'registry'), (s) => setMembers(s.docs.map(d => { const { password: _pw, ...rest } = d.data(); return { id: d.id, ...(isOfficer ? d.data() : rest), committee: normCommittee(d.data().committee) }; }))); }
+      let unsubReg = () => {}; if (isOfficer || isCare) { unsubReg = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'registry'), (s) => setMembers(s.docs.map(d => { const { password: _pw, ...rest } = d.data(); return { ...(isOfficer ? d.data() : rest), id: d.id, committee: normCommittee(d.data().committee) }; }))); }
       const unsubEvents = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'events'), (s) => setEvents(s.docs.map(d => ({ id: d.id, ...d.data() }))));
       const unsubAnn = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'announcements'), (s) => setAnnouncements(s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => postTime(b) - postTime(a))));
       const unsubSug = onSnapshot(query(collection(db, 'artifacts', appId, 'public', 'data', 'suggestions')), (s) => { const data = s.docs.map(d => ({ id: d.id, ...d.data() })); data.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)); setSuggestions(data); });
@@ -666,7 +666,7 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
           categoriesHeld: Array.from(new Set([...(Array.isArray(target.categoriesHeld) ? target.categoriesHeld : []), target.positionCategory, cat].filter(c => ['Officer', 'Committee', 'Execomm', 'Alumni'].includes(c))))
       }; 
       if (newId !== targetId) await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', targetId)); 
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', newId), { ...target, ...updates }); 
+      const { id: _oldId, ...targetClean } = target; await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registry', newId), { ...targetClean, ...updates }); 
       return newId;
   };
 
