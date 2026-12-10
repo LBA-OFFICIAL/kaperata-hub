@@ -668,22 +668,19 @@ const Brewy3D = ({ mood, season, yr, hop, alertOn }) => {
           <path d="M66 98L79 102" fill="none" stroke="#E9DCC3" strokeWidth="7" strokeLinecap="round"/>
           <g transform="translate(6 7)"><BrewyHold season={season}/><circle cx="76.5" cy="96" r="4.6" fill="url(#bwSkin)" stroke="#3E2723" strokeWidth="1.8"/><path d="M80 92.5q4.6-.4 5 1.6M80.6 96.4q4.8-.2 4.8 1.8M81 100q3.6 0 3.8 1.6" fill="none" stroke="#3E2723" strokeWidth="1.5" strokeLinecap="round"/></g>
         </g></svg></div>
-        <div className="b3-headp"><div className="b3-heads">
-          <div className="b3-p"><svg className="b3-l z-h" viewBox="0 -8 110 136">
+        <div className="b3-headp"><div className="b3-heads"><div className="b3-p"><svg className="b3-l z-h" viewBox="0 -8 110 136">
             <rect x="48" y="80" width="14" height="10" rx="4" fill="url(#bwSkin)" stroke="#3E2723" strokeWidth="2.2"/>
             <path d="M20 46C14 62 18 78 28 84C26 74 26 60 28 52z" fill="url(#bwHair)" stroke="#3E2723" strokeWidth="2.6" strokeLinejoin="round"/>
             <path d="M90 46C96 62 92 78 82 84C84 74 84 60 82 52z" fill="url(#bwHair)" stroke="#3E2723" strokeWidth="2.6" strokeLinejoin="round"/>
             <ellipse cx="55" cy="86" rx="14" ry="3.2" fill="#3E2723" opacity=".2"/>
             <circle cx="20.5" cy="58" r="5" fill="url(#bwSkin)" stroke="#3E2723" strokeWidth="2"/><circle cx="89.5" cy="58" r="5" fill="url(#bwSkin)" stroke="#3E2723" strokeWidth="2"/>
             <circle cx="55" cy="52" r="35" fill="url(#bwSkin)" stroke="#3E2723" strokeWidth="3"/>
-          </svg></div>
-          <div className="b3-p"><svg className="b3-l z-f" viewBox="0 -8 110 136">
+          
             <BrewyFace mood={mood}/>
             <ellipse cx="29" cy="68" rx="5.5" ry="3.2" fill="#FF8A80" opacity=".6"/><ellipse cx="81" cy="68" rx="5.5" ry="3.2" fill="#FF8A80" opacity=".6"/>
             <path d="M26 67l2 3M29 66.5l2 3.2M79 66.5l2 3.2M82 67l2 3" stroke="#E57373" strokeWidth="1" strokeLinecap="round" opacity=".7"/>
             <path d="M26 38A31 31 0 0 1 40 22" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity=".35"/>
-          </svg></div>
-          <div className="b3-p"><svg className="b3-l z-hf" viewBox="0 -8 110 136">
+          
             <path d="M19 50C15 22 34 8 55 8s40 14 36 42c-3-9-7-14-13-17l-4 15-7-17-7 17-7-17-7 17-6-15c-6 3-10 8-12 17z" fill="url(#bwHair)" stroke="#3E2723" strokeWidth="2.8" strokeLinejoin="round"/>
             <path d="M30 28q10-11 25-12" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" opacity=".32"/>
             <path d="M60 8q-2-9 7-8-3 3-1 7z" fill="url(#bwHair)" stroke="#3E2723" strokeWidth="2.2" strokeLinejoin="round"/>
