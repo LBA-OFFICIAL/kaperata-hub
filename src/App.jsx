@@ -223,7 +223,7 @@ const MANUAL_SECTIONS = [
   ] },
   { title: "Signing up and logging in", level: 'all', items: [
     "The login page has three tabs: Members, Officers & Committees, and Alumni. Pick the tab that matches your account. Execomm (former officers who guide the next officers for one year) log in on the Members tab like everyone else. Once you are tagged as Execomm, a Guide Desk appears in your menu. Execomm is an honorary position and is not an alumni membership.",
-    "New members: on the Members tab tap Not Yet Registered? Brew With Us! (shown only while registration is open). Fill in your name, LPU Student ID number, email (your LPU network email or a Gmail address both work), program (faculty and advisers choose Faculty / Adviser, which needs no program.. The registration fee is waived by the Payment Bypass key as for any exempt member. Afterwards the super admin tags them Org Adviser (Faculty Adviser) in the Registry: renewal then never applies, as for Alumni, and they get the officer-level view), birthday and a password.",
+    "New members: on the Members tab tap Not Yet Registered? Brew With Us! (shown only while registration is open). Fill in your name, LPU Student ID number, email (your LPU network email or a Gmail address both work), program (faculty and advisers choose Faculty / Adviser, which needs no program.. The registration fee is waived by the Payment Bypass key as for any exempt member. Afterwards the super admin tags them Org Adviser (Faculty Adviser) in the Registry: renewal then never applies, as for Alumni, they are not tracked for attendance or sanction standing, and they get an officer-level view with an Adviser Overview of every report), birthday and a password.",
     "When you finish, the Hub gives you a Member ID that looks like LBA2627-10001. Write it down: you log in with the Member ID and your password, not with your email or your LPU Student ID.",
     "Officers and committee members: use the Officers & Committees tab. Only active officers and committee members can log in there. New officers register with the Leader Key an officer gives them.",
     "Forgot your password or Member ID? Tap the help link on the login page and message any officer through Messenger."
@@ -303,7 +303,7 @@ const MANUAL_SECTIONS = [
   ] },
   { title: "Overview page (officers and committees)", level: 'staff', items: [
     "Officers and committee members open on the Overview page. It comes first in the menu, ahead of My Dashboard.",
-    "Summary of Reports shows the numbers at a glance: members and how many are active, expired members, paid members (GCash and cash), open applications, upcoming events and low-stock items. Tap a tile to open that page.",
+    "Advisers see an Adviser Overview: the same Summary of Reports plus open sanction cases, excuse requests and average attendance, and no Needs Attention list. Summary of Reports shows the numbers at a glance: members and how many are active, expired members, paid members (GCash and cash), open applications, upcoming events and low-stock items. Tap a tile to open that page.",
     "Needs Your Attention lists what is waiting: GCash payments to verify, alumni applications, alumni pledges, committee applications, new app feedback, birthdays today and low stock. When it says All clear, nothing is waiting.",
     "Officers see all the tiles. The Care committee sees the member and inventory tiles. Other committee members see events and announcements.",
     "The LBA Task Board link (in the menu and on the Overview page) opens the team's task manager in a new tab."
@@ -829,7 +829,7 @@ const CloseSemesterView = ({ sem, attendanceData, standingMap, sanctions, excuse
 const ELEC_STATUS = { draft: 'Draft', filing: 'Candidacy filing open', voting: 'Voting open', closed: 'Closed' };
 const elecCol = (...p) => collection(db, 'artifacts', appId, 'public', 'data', 'elections', ...p);
 const elecDoc = (...p) => doc(db, 'artifacts', appId, 'public', 'data', 'elections', ...p);
-const canVoteProfile = (m) => !!m && m.status !== 'expired' && m.approval !== 'pending' && !['ALUMNI', 'BLACKLISTED', 'EXECOMM', 'ORG ADVISER'].includes(String(m.positionCategory || '').toUpperCase());
+const canVoteProfile = (m) => !!m && m.status !== 'expired' && m.approval !== 'pending' && !['ALUMNI', 'BLACKLISTED', 'EXECOMM', 'ORG ADVISER'].includes(String(m.positionCategory || '').toUpperCase()) && String(m.program || '').toUpperCase() !== 'FACULTY';
 const tsDate = (t) => (t && t.toDate ? t.toDate() : null);
 const ElectionDetail = ({ el, profile, members, isOfficer, standingBlocked, logAction }) => {
   const [cands, setCands] = useState([]); const [voters, setVoters] = useState([]); const [myVote, setMyVote] = useState(null); const [busy, setBusy] = useState(false); const [pick, setPick] = useState({}); const [cf, setCf] = useState({ positionId: '', platform: '' }); const [closeAt, setCloseAt] = useState(''); const [posText, setPosText] = useState((el.positions || []).map(x => x.title + (x.seats > 1 ? ' | ' + x.seats : '')).join('\n')); const [manual, setManual] = useState({ positionId: '', member: '' });
@@ -1064,6 +1064,8 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
   
   const isAlumniPortal = portalOf(profile) === 'alumni';
   useEffect(() => { if (portalOf(profile) === 'alumni' && profile.memberId) { setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'alumni_directory', profile.memberId), { lastSeen: new Date().toISOString() }, { merge: true }).catch(() => {}); } }, [profile.memberId, profile.positionCategory]); useEffect(() => { setSettingsForm({ ...profile }); }, [profile.positionCategory, profile.memberId, profile.role]); const isStaffPortal = portalOf(profile) === 'staff'; const isExecomm = portalOf(profile) === 'execomm';
+  const isFacultyProg = (m) => String((m && m.program) || '').toUpperCase() === 'FACULTY' || String((m && m.positionCategory) || '').toUpperCase() === 'ORG ADVISER';
+  const isAdviser = useMemo(() => !isSuperAdmin && isFacultyProg(profile), [profile, isSuperAdmin]);
   const isExpired = useMemo(() => profile?.status === 'expired', [profile?.status]);
   const isLimited = useMemo(() => profile?.status === 'expired' || profile?.paymentStatus === 'pending', [profile?.status, profile?.paymentStatus]);
   const isExemptFromRenewal = useMemo(() => ['OFFICER', 'EXECOMM', 'COMMITTEE', 'ORG ADVISER', 'ALUMNI'].includes(String(profile?.positionCategory || '').toUpperCase()) || String(profile?.program || '').toUpperCase() === 'FACULTY', [profile?.positionCategory, profile?.program]);
@@ -1174,7 +1176,7 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
     if (!(isOfficer || isCare)) return { rows: [], events: [] };
     const today = new Date().toLocaleDateString('en-CA');
     const evs = (events || []).filter(e => e && e.attendanceRequired && e.startDate).map(e => ({ ...e, _end: e.endDate || e.startDate })).filter(e => e.startDate >= sem.semStart && e.startDate <= sem.semEnd).filter(e => e._end < today || (e._end === today && Array.isArray(e.attendees) && e.attendees.length > 0)).sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
-    const rows = (members || []).filter(m => m && m.memberId && m.status !== 'expired' && !['Alumni', 'Blacklisted', 'Execomm', 'Org Adviser'].includes(m.positionCategory)).map(m => {
+    const rows = (members || []).filter(m => m && m.memberId && m.status !== 'expired' && !['Alumni', 'Blacklisted', 'Execomm', 'Org Adviser'].includes(m.positionCategory) && !isFacultyProg(m)).map(m => {
       const jd = m.joinedDate ? String(m.joinedDate).slice(0, 10) : '';
       const mine = evs.filter(e => (!e.internalMeeting || m.role === 'superadmin' || ['Officer', 'Committee', 'Org Adviser'].includes(m.positionCategory)) && (!jd || String(e._end) >= jd)).map(e => { const present = Array.isArray(e.attendees) && e.attendees.includes(m.memberId); const excused = !present && Array.isArray(e.excused) && e.excused.includes(m.memberId); return { ev: e, present, excused }; });
       const counted = mine.filter(x => !x.excused); const present = counted.filter(x => x.present).length;
@@ -1183,7 +1185,7 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
     return { rows, events: evs };
   }, [events, members, isOfficer, isCare, standingCfg]);
   const myAttendance = useMemo(() => {
-    if (!profile || !profile.memberId || ['EXECOMM', 'ALUMNI', 'ORG ADVISER'].includes(String(profile.positionCategory || '').toUpperCase())) return null;
+    if (!profile || !profile.memberId || ['EXECOMM', 'ALUMNI', 'ORG ADVISER'].includes(String(profile.positionCategory || '').toUpperCase()) || isFacultyProg(profile)) return null;
     const today = new Date().toLocaleDateString('en-CA'); const staffy = profile.role === 'superadmin' || ['Officer', 'Committee', 'Org Adviser'].includes(profile.positionCategory); const jd = profile.joinedDate ? String(profile.joinedDate).slice(0, 10) : '';
     const evs = (events || []).filter(e => e && e.attendanceRequired && e.startDate && e.startDate >= sem.semStart && e.startDate <= sem.semEnd).map(e => ({ ...e, _end: e.endDate || e.startDate })).filter(e => e._end < today || (e._end === today && Array.isArray(e.attendees) && e.attendees.length > 0)).filter(e => (!e.internalMeeting || staffy) && (!jd || String(e._end) >= jd)).sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
     const mine = evs.map(e => { const present = Array.isArray(e.attendees) && e.attendees.includes(profile.memberId); const excused = !present && Array.isArray(e.excused) && e.excused.includes(profile.memberId); return { ev: e, present, excused }; });
@@ -1797,11 +1799,11 @@ const handleResetPassword = async (memberId, email, name) => {
     if (!isExecomm && !isAlumniPortal && (myStanding.standing === 'Warning' || myStanding.blocked)) rem.push({ kind: 'reminder', text: `Your standing is ${myStanding.standing}. Open your dashboard to see the details and the appeal window.`, go: 'home' });
     electionsLive.filter(e => e.status === 'voting' && votedMap[e.id] === false && e.closesAt && e.closesAt.toDate && e.closesAt.toDate().getTime() > Date.now()).forEach(e => rem.push({ kind: 'reminder', text: `Voting is open for "${e.title}" until ${e.closesAt.toDate().toLocaleString()}. Cast your vote!`, go: 'elections' }));
     electionsLive.filter(e => e.status === 'filing').forEach(e => rem.push({ kind: 'reminder', text: `Candidacy filing is open for "${e.title}". Want to run?`, go: 'elections' }));
-    if (isOfficer && sanOverdue.length) rem.push({ kind: 'reminder', text: `${sanOverdue.length} sanction case(s) are past their deadline.`, go: 'sanctions' });
+    if (isOfficer && !isAdviser && sanOverdue.length) rem.push({ kind: 'reminder', text: `${sanOverdue.length} sanction case(s) are past their deadline.`, go: 'sanctions' });
     if (isCare && exForCare) rem.push({ kind: 'reminder', text: `${exForCare} excuse request(s) are waiting for Care review.`, go: 'excuses' });
-    if (isOfficer && exForCosign) rem.push({ kind: 'reminder', text: `${exForCosign} excuse request(s) need an officer co-sign.`, go: 'excuses' });
+    if (isOfficer && !isAdviser && exForCosign) rem.push({ kind: 'reminder', text: `${exForCosign} excuse request(s) need an officer co-sign.`, go: 'excuses' });
     if (!profile.phone) rem.push({ kind: 'reminder', text: 'Add your mobile number in Settings so officers can reach you about events.', go: 'settings' });
-    if (!isExecomm && !isAlumniPortal) {
+    if (!isExecomm && !isAlumniPortal && !isAdviser) {
       const staffy = profile.role === 'superadmin' || ['Officer', 'Committee', 'Org Adviser'].includes(profile.positionCategory); const t14 = iso(new Date(todayD.getTime() + 14 * 86400000)); const t3 = iso(new Date(todayD.getTime() - 3 * 86400000)); const myEx = (excuses || []).filter(x => x.memberId === profile.memberId && x.status !== 'rejected' && x.status !== 'withdrawn'); const hasEx = (e) => myEx.some(x => x.eventId === e.id); const isReg = (e) => (e.registered || []).includes(profile.memberId) || (e.shifts || []).some(sh => (sh.attendees || []).includes(profile.memberId) || (sh.volunteers || []).includes(profile.memberId));
       (events || []).filter(e => e && e.startDate && e.startDate >= t0 && e.startDate <= t14 && (!e.internalMeeting || staffy) && e.registrationRequired !== false && !isReg(e) && !hasEx(e)).sort((x, y) => String(x.startDate).localeCompare(String(y.startDate))).slice(0, 2).forEach(e => rem.push({ kind: 'reminder', text: `Register for "${e.name}" on ${e.startDate}${e.attendanceRequired ? ' (attendance is required)' : ''}. Can't make it? File an excuse request before the event.`, go: 'events' }));
       (events || []).filter(e => e && e.attendanceRequired && e.startDate && e.startDate >= t0 && e.startDate <= t14 && (!e.internalMeeting || staffy) && isReg(e) && !hasEx(e)).slice(0, 1).forEach(e => rem.push({ kind: 'reminder', text: `You are registered for "${e.name}" on ${e.startDate}. If something comes up, file an excuse request before the event.`, go: 'excuse' }));
@@ -1809,10 +1811,10 @@ const handleResetPassword = async (memberId, email, name) => {
     }
     (events || []).filter(e => e && e.startDate && e.startDate >= t0 && e.startDate <= t7).slice(0, 2).forEach(e => { const mine = (e.shifts || []).some(sh => (sh.volunteers || []).includes(profile.memberId)); rem.push({ kind: 'reminder', text: mine ? `You volunteered for "${e.name}" on ${e.startDate}. See you there!` : `"${e.name}" is coming up on ${e.startDate}.`, go: 'events' }); });
     if (notifications && notifications.announcements) rem.push({ kind: 'reminder', text: 'There is a new post in the Grind Report.', go: 'announcements' });
-    if (isOfficer) { if (pendingPayments.length) rem.push({ kind: 'reminder', text: `${pendingPayments.length} GCash payment(s) need verifying.`, go: 'payments' }); if (alumniPending.length) rem.push({ kind: 'reminder', text: `${alumniPending.length} alumni application(s) are waiting for approval.`, go: 'alumni_admin' }); if (receiptsDue) rem.push({ kind: 'reminder', text: `${receiptsDue} received pledge(s) still need an acknowledgement receipt.`, go: 'ops_plans' }); if (newPledges) rem.push({ kind: 'reminder', text: `${newPledges} new alumni pledge(s) to review.`, go: 'ops_plans' }); if (birthdayToday) rem.push({ kind: 'reminder', text: 'A member has a birthday today. A short greeting goes a long way!', go: 'birthdays' }); }
+    if (isOfficer && !isAdviser) { if (pendingPayments.length) rem.push({ kind: 'reminder', text: `${pendingPayments.length} GCash payment(s) need verifying.`, go: 'payments' }); if (alumniPending.length) rem.push({ kind: 'reminder', text: `${alumniPending.length} alumni application(s) are waiting for approval.`, go: 'alumni_admin' }); if (receiptsDue) rem.push({ kind: 'reminder', text: `${receiptsDue} received pledge(s) still need an acknowledgement receipt.`, go: 'ops_plans' }); if (newPledges) rem.push({ kind: 'reminder', text: `${newPledges} new alumni pledge(s) to review.`, go: 'ops_plans' }); if (birthdayToday) rem.push({ kind: 'reminder', text: 'A member has a birthday today. A short greeting goes a long way!', go: 'birthdays' }); }
     if (isAlumniPortal && !profile.headline && !profile.currentRole) rem.push({ kind: 'reminder', text: 'Fill in your alumni business card in Settings so fellow alumni can find you.', go: 'settings' });
     if (isAlumniPortal) rem.push({ kind: 'tip', text: 'Peek at Support an Event to see where your help can make the biggest difference.', go: 'alumni_support' });
-    if (isOfficer) rem.push({ kind: 'tip', text: 'Keep your Operations Plan up to date so alumni know where to help.', go: 'ops_plans' });
+    if (isOfficer && !isAdviser) rem.push({ kind: 'tip', text: 'Keep your Operations Plan up to date so alumni know where to help.', go: 'ops_plans' });
     const day = Math.floor(todayD.getTime() / 86400000); const tips = []; for (let k = 0; k < 4; k++) tips.push({ kind: 'tip', text: BREWY_TIPS[(day + k) % BREWY_TIPS.length] });
     return [...rem, ...tips];
   })();
@@ -2492,6 +2494,9 @@ const handleResetPassword = async (memberId, email, name) => {
             {view === 'overview' && isStaffPortal && (() => {
               const all = (members || []).filter(m => m && m.positionCategory !== 'Blacklisted' && m.approval !== 'pending');
               const hasReg = isOfficer || isCare;
+              const advOpenCases = (sanctions || []).filter(x => x && ['recorded', 'investigating', 'appealed'].includes(x.status)).length;
+              const advExPending = (excuses || []).filter(x => x && ['pending', 'care_approved'].includes(x.status)).length;
+              const attRows = (attendanceData && attendanceData.rows || []).filter(r => r.pct !== null); const attAvg = attRows.length ? Math.round(attRows.reduce((a, r) => a + r.pct, 0) / attRows.length) : null; const attLow = attRows.filter(r => r.pct < ATT_MIN).length;
               const todayStr = new Date().toISOString().slice(0, 10);
               const upcoming = (events || []).filter(e => e && String(e.endDate || e.startDate || '') >= todayStr).sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || ''))).slice(0, 4);
               const lowStock = (inventory || []).filter(i => i && Number(i.quantity || 0) <= Number(i.reorderLevel || 0)).length;
@@ -2504,10 +2509,14 @@ const handleResetPassword = async (memberId, email, name) => {
                 ...(isOfficer ? [
                   { label: 'Paid', value: financialStats?.totalPaid || 0, sub: (financialStats?.gcashCount || 0) + ' GCash · ' + (financialStats?.cashCount || 0) + ' cash', go: 'payments', color: 'text-green-600' },
                   { label: 'Open Applications', value: openApps, sub: 'committee / Execomm', go: 'reports', color: 'text-purple-600' } ] : []),
+                ...(isAdviser ? [
+                  { label: 'Open Sanction Cases', value: advOpenCases, sub: sanOverdue.length + ' past deadline', go: 'sanctions', color: 'text-red-600' },
+                  { label: 'Excuse Requests', value: advExPending, sub: 'in review', go: 'excuses', color: 'text-amber-700' },
+                  { label: 'Average Attendance', value: attAvg === null ? 'n/a' : attAvg + '%', sub: attLow + ' below ' + ATT_MIN + '% this semester', go: 'attendance', color: 'text-blue-600' } ] : []),
                 { label: 'Upcoming Events', value: upcoming.length, sub: upcoming[0] ? upcoming[0].name : 'none scheduled', go: 'events', color: 'text-blue-600' },
                 ...(hasReg ? [{ label: 'Low Stock Items', value: lowStock, sub: 'inventory', go: 'inventory', color: 'text-orange-600' }] : []),
               ];
-              const attention = [
+              const attention = isAdviser ? [] : [
                 ...(isOfficer && pendingPayments.length ? [{ t: pendingPayments.length + ' GCash payment(s) waiting for verification', go: 'payments' }] : []),
                 ...(isOfficer && receiptsDue ? [{ t: receiptsDue + ' received pledge(s) still need an acknowledgement receipt', go: 'ops_plans' }] : []),
                 ...(isOfficer && newPledges ? [{ t: newPledges + ' new alumni pledge(s) to review', go: 'ops_plans' }] : []),
@@ -2528,7 +2537,7 @@ const handleResetPassword = async (memberId, email, name) => {
               return (
               <div className="space-y-8 animate-fadeIn max-w-5xl mx-auto">
                 <div className="rounded-[28px] bg-[#3E2723] text-[#FDB813] p-6 md:p-8 shadow-xl flex flex-wrap items-center justify-between gap-4">
-                  <div><p className="text-[10px] font-black uppercase tracking-widest text-amber-200/70">{isSuperAdmin ? 'Admin' : isOfficer ? 'Officer' : 'Committee'} Overview</p><h2 className="font-serif text-2xl md:text-3xl font-black uppercase">Hi, {String(profile.firstName || profile.name || '').split(' ')[0]}!</h2><p className="text-[11px] font-bold uppercase text-amber-200/80 mt-1">{profile.specificTitle}{profile.committee ? ' · ' + profile.committee : ''} · {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p></div>
+                  <div><p className="text-[10px] font-black uppercase tracking-widest text-amber-200/70">{isSuperAdmin ? 'Admin' : isAdviser ? 'Adviser' : isOfficer ? 'Officer' : 'Committee'} Overview</p><h2 className="font-serif text-2xl md:text-3xl font-black uppercase">Hi, {String(profile.firstName || profile.name || '').split(' ')[0]}!</h2><p className="text-[11px] font-bold uppercase text-amber-200/80 mt-1">{profile.specificTitle}{profile.committee ? ' · ' + profile.committee : ''} · {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p></div>
                   <a href={TASK_BOARD_URL} target="_blank" rel="noreferrer" className="flex items-center gap-2 bg-[#FDB813] text-[#3E2723] px-5 py-3 rounded-2xl font-black uppercase text-[11px] shadow-lg hover:scale-105 transition-transform"><CheckSquare2 size={16}/> Open LBA Task Board <Link2 size={13}/></a>
                 </div>
                 <section>
@@ -3004,7 +3013,7 @@ const handleResetPassword = async (memberId, email, name) => {
             {view === 'videos' && (() => {
                 const vs = videoSettings || {}; const hasAny = (vs.intro && vs.intro.url) || (vs.orientation && vs.orientation.url);
                 const ackOf = (kind) => profile.videoAck && profile.videoAck[kind] && profile.videoAck[kind].version >= videoVersion ? profile.videoAck[kind] : null;
-                const eligible = (members || []).filter(m => m && m.positionCategory !== 'Blacklisted' && m.status === 'active');
+                const eligible = (members || []).filter(m => m && m.positionCategory !== 'Blacklisted' && m.status === 'active' && !isFacultyProg(m));
                 const lacking = (kind) => eligible.filter(m => !(m.videoAck && m.videoAck[kind] && m.videoAck[kind].version >= videoVersion));
                 const sections = [['intro', 'Welcome to the Kaperata Hub', 'About LBA, this app and what members can do.'], ['orientation', 'Membership Orientation', 'Roles, responsibilities, infractions and misconduct, and opportunities.']];
                 const vf = (kind, field, val) => setVideoForm({ ...videoForm, [kind]: { ...videoForm[kind], [field]: val } });
