@@ -214,7 +214,7 @@ const MANUAL_SECTIONS = [
     "If a case is counted against you, you can appeal to the Faculty Adviser within 7 days. The case shows the date until which you can appeal.",
   ] },
   { title: "Standing & Sanctions (officers and Member's Care)", level: 'staff', items: [
-    "Case deadlines: every open case shows its next step and due date. By default the Notice to Explain is due 3 days after the case is recorded, the decision 7 days after the Notice, the appeal window is 7 days after the decision, and the adviser rules on an appeal within 7 days. Change these numbers on the Standing & Sanctions page to match your By-Laws. Late cases turn red, show in Past deadline, and appear in Needs Attention and in Brewy's reminders.",
+    "Case deadlines: every open case shows its next step and due date. By default the Notice to Explain is due 3 days after the case is recorded, the decision 7 days after the Notice, the appeal window is 7 days after the decision, and the adviser rules on an appeal within 7 days. Change these numbers on the Standing & Sanctions page to match your By-Laws. Late cases turn red, show in Past deadline, and appear in Needs Attention and in Brewy's reminders. A member who is Blacklisted (or whose standing reaches Blacklisted) is locked out of the Hub: after signing in they see only their standing, the case and a Sign out button, and the digital ID shows Blacklisted instead of Active.",
     "Open Member's Care Desk > Standing & Sanctions. Record a case with the member, tier, offense, date and what happened. Add the incident report number, the misconduct case number, the Notice to Explain reference and the minutes reference.",
     "A case is not counted until you use Decide. Counting needs the Notice to Explain reference and date. Tier 2 and Tier 3 also need the minutes reference where the deliberation is recorded. Only officers can decide.",
     "Tier 1 stops counting when the semester ends. Tier 2 stops after one year and puts the member on probation until the end of the semester. Tier 3 does not clear and needs the Executive Board with the adviser to lift. A Tier 3 report shows the member as Under investigation straight away.",
@@ -230,7 +230,7 @@ const MANUAL_SECTIONS = [
   ] },
   { title: "Your dashboard and account", level: 'all', items: [
     "The Dashboard shows your membership status, Member ID, achievements and volunteer shifts.",
-    "Open Settings (your profile) to update your name, nickname, email, Student ID, photo link and birthday. Emails must be an LPU network address or Gmail.",
+    "Open Settings (your profile) to update your name, nickname, email, Student ID, photo link and birthday. Your photo appears on your digital ID; until you add a photo link, a friendly capybara stands in. Emails must be an LPU network address or Gmail.",
     "Settings also shows whether your ID lace has been issued yet."
   ] },
   { title: "Orientation videos", level: 'all', items: [
@@ -465,6 +465,11 @@ const openGmail = (opts) => { const url = gmailUrl(opts); const w = window.open(
 const SOCIAL_LINKS = { facebook: "https://fb.com/lpubaristas.official", instagram: "https://instagram.com/lpubaristas.official", tiktok: "https://tiktok.com/@lpubaristas.official", email: "lbaofficial.pr@gmail.com", pr_email: "lbaofficial.pr@gmail.com" };
 
 const getDirectLink = (url) => { if (!url || typeof url !== 'string') return ""; if (url.includes('drive.google.com')) { const idMatch = url.match(/[-\w]{25,}/); if (idMatch) return `https://lh3.googleusercontent.com/d/${idMatch[0]}`; } return url; };
+const CAPY_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#CDE8C4"/><circle cx="30" cy="40" r="7.5" fill="#8d5b32"/><circle cx="90" cy="40" r="7.5" fill="#8d5b32"/><circle cx="30" cy="40" r="3.6" fill="#d39a74"/><circle cx="90" cy="40" r="3.6" fill="#d39a74"/><path d="M26 54c0-14 12-22 34-22s34 8 34 22v34c0 14-10 22-34 22S26 102 26 88z" fill="#b07a48"/><path d="M34 70c0-7 9-11 26-11s26 4 26 11v20c0 10-8 16-26 16s-26-6-26-16z" fill="#c9965e"/><ellipse cx="42" cy="55" rx="4.6" ry="5.4" fill="#2b1810"/><ellipse cx="78" cy="55" rx="4.6" ry="5.4" fill="#2b1810"/><circle cx="43.6" cy="53" r="1.7" fill="#fff"/><circle cx="79.6" cy="53" r="1.7" fill="#fff"/><path d="M36 47q5-4 10-1M74 46q5-3 10 1" fill="none" stroke="#7a4d26" stroke-width="2" stroke-linecap="round"/><ellipse cx="33" cy="70" rx="6" ry="3.8" fill="#f0a08a" opacity=".55"/><ellipse cx="87" cy="70" rx="6" ry="3.8" fill="#f0a08a" opacity=".55"/><ellipse cx="60" cy="66" rx="16" ry="8" fill="#4b2f1b"/><ellipse cx="53" cy="65" rx="3" ry="3.6" fill="#170c07"/><ellipse cx="67" cy="65" rx="3" ry="3.6" fill="#170c07"/><path d="M52 88q8 6 16 0" fill="none" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><path d="M60 73v9" stroke="#6b4426" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const CAPY_URI = 'data:image/svg+xml;utf8,' + encodeURIComponent(CAPY_SVG);
+const avatarSrc = (m) => getDirectLink(m && m.photoUrl) || CAPY_URI;
+const capyFallback = (e) => { if (e.currentTarget.src !== CAPY_URI) e.currentTarget.src = CAPY_URI; };
+const isLockedProfile = (p, standing) => !!p && p.role !== 'superadmin' && (String(p.positionCategory || '').toUpperCase() === 'BLACKLISTED' || standing === 'Blacklisted');
 const generateCSV = (headers, rows, filename) => { const csvContent = [headers.join(','), ...rows.map(row => row.map(cell => `"${(cell || '').toString().replace(/"/g, '""')}"`).join(','))].join('\n'); const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' }); const link = document.createElement("a"); if (link.download !== undefined) { const url = URL.createObjectURL(blob); link.setAttribute("href", url); link.setAttribute("download", filename); link.style.visibility = 'hidden'; document.body.appendChild(link); link.click(); document.body.removeChild(link); URL.revokeObjectURL(url); } };
 let _lastErrAt = 0;
 const notifyErr = (err) => { try { console.error(err); } catch (x) {} const now = Date.now(); if (now - _lastErrAt < 1500) return; _lastErrAt = now; const code = String((err && err.code) || ''); const raw = String((err && err.message) || ''); const msg = /permission-denied|insufficient permissions/i.test(code + raw) ? 'You do not have permission to do that, or the change was refused.' : /unavailable|network|offline/i.test(code + raw) ? 'No connection. Please check your internet and try again.' : (raw || 'Something went wrong.'); try { alert('Could not save. ' + msg); } catch (x) {} };
@@ -1185,7 +1190,7 @@ const Dashboard = ({ user, profile, setProfile, logout }) => {
     return { rows, events: evs };
   }, [events, members, isOfficer, isCare, standingCfg]);
   const myAttendance = useMemo(() => {
-    if (!profile || !profile.memberId || ['EXECOMM', 'ALUMNI', 'ORG ADVISER'].includes(String(profile.positionCategory || '').toUpperCase()) || isFacultyProg(profile)) return null;
+    if (!profile || !profile.memberId || ['EXECOMM', 'ALUMNI', 'ORG ADVISER', 'BLACKLISTED'].includes(String(profile.positionCategory || '').toUpperCase()) || isFacultyProg(profile)) return null;
     const today = new Date().toLocaleDateString('en-CA'); const staffy = profile.role === 'superadmin' || ['Officer', 'Committee', 'Org Adviser'].includes(profile.positionCategory); const jd = profile.joinedDate ? String(profile.joinedDate).slice(0, 10) : '';
     const evs = (events || []).filter(e => e && e.attendanceRequired && e.startDate && e.startDate >= sem.semStart && e.startDate <= sem.semEnd).map(e => ({ ...e, _end: e.endDate || e.startDate })).filter(e => e._end < today || (e._end === today && Array.isArray(e.attendees) && e.attendees.length > 0)).filter(e => (!e.internalMeeting || staffy) && (!jd || String(e._end) >= jd)).sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
     const mine = evs.map(e => { const present = Array.isArray(e.attendees) && e.attendees.includes(profile.memberId); const excused = !present && Array.isArray(e.excused) && e.excused.includes(profile.memberId); return { ev: e, present, excused }; });
@@ -1861,6 +1866,27 @@ const handleResetPassword = async (memberId, email, name) => {
   const activeMenuClass = "w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all bg-[#FDB813] text-[#3E2723] shadow-lg font-black relative";
   const inactiveMenuClass = "w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all text-amber-200/40 hover:bg-white/5 relative";
 
+  if (isLockedProfile(profile, myStanding.standing)) {
+    return (
+      <div className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-4 text-[#3E2723] font-sans">
+        <div className="w-full max-w-md space-y-5">
+          <div className="rounded-[32px] bg-[#3E2723] text-white p-8 text-center shadow-2xl border-4 border-red-500">
+            <img src={avatarSrc(profile)} onError={capyFallback} alt="" className="w-24 h-24 rounded-full object-cover border-4 border-white/70 mx-auto mb-3 bg-white" />
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-white/60">LPU Baristas&apos; Association</p>
+            <h2 className="font-serif text-2xl font-black uppercase mt-1">{profile.name}</h2>
+            <p className="font-mono text-sm text-[#FDB813] mt-1">{profile.memberId}</p>
+            <div className="mt-5 inline-flex items-center gap-2 px-5 py-2 rounded-xl border-2 border-red-500 bg-red-500/20 text-red-300 font-black uppercase text-xs"><AlertCircle size={14} /> Blacklisted</div>
+          </div>
+          <div className="bg-white rounded-[24px] border border-red-100 p-6 shadow-md shadow-amber-900/10">
+            <h3 className="font-black uppercase text-sm text-red-700">Hub access is suspended</h3>
+            <p className="text-xs font-bold text-gray-600 mt-2 leading-relaxed">Membership privileges are withdrawn, so the Hub features are switched off for this account. To ask about your case or the appeal window, please talk to an LBA officer or the Faculty Adviser in person.</p>
+          </div>
+          <StandingCard info={myStanding} entries={mySanctions} />
+          <button onClick={() => { try { localStorage.removeItem('lba_profile'); } catch (e) {} logout(); }} className="w-full flex items-center justify-center gap-2 bg-[#3E2723] text-white py-3 rounded-2xl font-black uppercase text-xs"><LogOut size={16} /> Sign out</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-[#FDFBF7] flex flex-col text-[#3E2723] font-sans relative overflow-hidden">
       {hubSettings.maintenanceMode && !isSuperAdmin && (<div className="w-full z-[101]"><MaintenanceBanner /></div>)}
@@ -2160,7 +2186,7 @@ const handleResetPassword = async (memberId, email, name) => {
             <ErrorBoundary resetKey={view}>
                 <header className="flex justify-between items-center mb-10">
                 <div className="flex items-center gap-4"><button onClick={() => setMobileMenuOpen(true)} className="md:hidden text-[#3E2723]"><Menu size={24}/></button><h2 className="font-serif text-3xl font-black uppercase text-[#3E2723]">KAPErata Hub</h2></div>
-                <div onClick={() => setView('settings')} className="bg-white p-2 pr-6 rounded-full border border-amber-100 flex items-center gap-3 shadow-md shadow-amber-900/10 cursor-pointer hover:bg-amber-50 transition-colors" title="Edit Profile"><img src={getDirectLink(profile.photoUrl) || `https://ui-avatars.com/api/?name=${profile.name}&background=FDB813&color=3E2723`} className="w-10 h-10 rounded-full object-cover" /><div className="hidden sm:block"><p className="text-[10px] font-black uppercase text-[#3E2723]">{profile.nickname || profile.name.split(' ')[0]} {isSuperAdmin && <ShieldCheck size={10} className="inline text-amber-500"/>}</p><p className="text-[8px] font-black text-amber-500 uppercase">{profile.specificTitle}</p></div></div>
+                <div onClick={() => setView('settings')} className="bg-white p-2 pr-6 rounded-full border border-amber-100 flex items-center gap-3 shadow-md shadow-amber-900/10 cursor-pointer hover:bg-amber-50 transition-colors" title="Edit Profile"><img src={avatarSrc(profile)} onError={capyFallback} className="w-10 h-10 rounded-full object-cover" /><div className="hidden sm:block"><p className="text-[10px] font-black uppercase text-[#3E2723]">{profile.nickname || profile.name.split(' ')[0]} {isSuperAdmin && <ShieldCheck size={10} className="inline text-amber-500"/>}</p><p className="text-[8px] font-black text-amber-500 uppercase">{profile.specificTitle}</p></div></div>
                 </header>
 
                 {view === 'home' && !isAlumniPortal && (
@@ -2177,16 +2203,17 @@ const handleResetPassword = async (memberId, email, name) => {
                             <h2 className="font-serif text-3xl font-black uppercase tracking-widest mb-1">LPU Baristas</h2>
                             <p className="text-[10px] font-bold uppercase tracking-[0.3em] opacity-80 mb-6">Official Membership ID</p>
                             <div className="w-full bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20 mb-6 shadow-inner">
-                                                                <h3 className="font-black text-2xl uppercase text-white mb-1">{profile.name}</h3>
+                                <img src={avatarSrc(profile)} onError={capyFallback} alt="Member photo" className="w-24 h-24 rounded-full object-cover border-4 border-[#FDB813] mx-auto mb-3 bg-white shadow-lg" />
+                                <h3 className="font-black text-2xl uppercase text-white mb-1">{profile.name}</h3>
                                 <p className="font-mono text-lg text-[#FDB813] tracking-wider">{profile.memberId}</p>
                                 <p className="text-[10px] font-bold uppercase text-white/60 mt-2">{profile.specificTitle}</p>
                             </div>
                             <div className="flex items-center gap-4 w-full">
-                                <div className={`flex-1 py-3 rounded-xl font-black uppercase text-xs border-2 flex items-center justify-center gap-2 ${profile.status === 'active' ? 'bg-green-500/20 border-green-500 text-green-400' : profile.status === 'expired' ? 'bg-red-500/20 border-red-500 text-red-400' : 'bg-gray-500/20 border-gray-500 text-gray-400'}`}>
-                                    {profile.status === 'active' ? <CheckCircle2 size={14}/> : <AlertCircle size={14}/>}
-                                    {profile.status === 'active' ? 'Active Status' : profile.status}
+                                <div className={`flex-1 py-3 rounded-xl font-black uppercase text-xs border-2 flex items-center justify-center gap-2 ${isLockedProfile(profile, myStanding.standing) ? 'bg-red-500/20 border-red-500 text-red-400' : profile.status === 'active' ? 'bg-green-500/20 border-green-500 text-green-400' : profile.status === 'expired' ? 'bg-red-500/20 border-red-500 text-red-400' : 'bg-gray-500/20 border-gray-500 text-gray-400'}`}>
+                                    {profile.status === 'active' && !isLockedProfile(profile, myStanding.standing) ? <CheckCircle2 size={14}/> : <AlertCircle size={14}/>}
+                                    {isLockedProfile(profile, myStanding.standing) ? 'Blacklisted' : profile.status === 'active' ? 'Active Status' : profile.status}
                                 </div>
-                                {profile.status === 'active' && (<div className="flex-1 py-3 rounded-xl font-black uppercase text-xs bg-[#FDB813] text-[#3E2723] flex items-center justify-center gap-2 shadow-lg"><Coffee size={14}/> 10% Off B&apos;Cafe</div>)}
+                                {profile.status === 'active' && !isLockedProfile(profile, myStanding.standing) && (<div className="flex-1 py-3 rounded-xl font-black uppercase text-xs bg-[#FDB813] text-[#3E2723] flex items-center justify-center gap-2 shadow-lg"><Coffee size={14}/> 10% Off B&apos;Cafe</div>)}
                             </div>
                             <p className="text-[8px] font-bold uppercase text-white/40 mt-6">Valid for AY {profile.lastRenewedSY || new Date().getFullYear()} &bull; Non-Transferable</p>
                         </div>
@@ -3352,7 +3379,7 @@ const handleResetPassword = async (memberId, email, name) => {
                         {paginatedRegistry && paginatedRegistry.map(m => (
                             <div key={m?.memberId || Math.random()} className={`bg-white p-6 rounded-[32px] border border-amber-100 shadow-md shadow-amber-900/10 ${m?.status !== 'active' ? 'opacity-70 grayscale' : ''}`}>
                                 <div className="flex justify-between items-start mb-4">
-                                    <div className="flex items-center gap-3"><img src={getDirectLink(m?.photoUrl) || `https://ui-avatars.com/api/?name=${m?.name || 'User'}&background=FDB813&color=3E2723`} className="w-10 h-10 rounded-full object-cover border-2 border-[#3E2723]" alt="avatar"/><div><p className="font-black text-xs uppercase">{m?.name || 'Unknown'} {m?.role === 'superadmin' && <ShieldCheck size={12} className="inline text-purple-600"/>}</p><p className="text-[10px] font-mono text-gray-500">{m?.memberId || 'No ID'}</p></div></div>
+                                    <div className="flex items-center gap-3"><img src={avatarSrc(m)} className="w-10 h-10 rounded-full object-cover border-2 border-[#3E2723]" alt="avatar"/><div><p className="font-black text-xs uppercase">{m?.name || 'Unknown'} {m?.role === 'superadmin' && <ShieldCheck size={12} className="inline text-purple-600"/>}</p><p className="text-[10px] font-mono text-gray-500">{m?.memberId || 'No ID'}</p></div></div>
                                     <button onClick={()=>toggleSelectBarista(m?.memberId)}>{selectedBaristas.includes(m?.memberId) ? <CheckCircle2 size={20} className="text-[#FDB813]"/> : <div className="w-5 h-5 border-2 border-amber-100 rounded-full"></div>}</button>
                                 </div>
                                 <div className="space-y-3">
@@ -3399,7 +3426,7 @@ const handleResetPassword = async (memberId, email, name) => {
                                 {paginatedRegistry && paginatedRegistry.map(m => (
                                 <tr key={m?.memberId || Math.random()} className={`hover:bg-amber-50/50 ${m?.status !== 'active' ? 'opacity-50 grayscale' : ''}`}>
                                     <td className="p-4 text-center"><button onClick={()=>toggleSelectBarista(m?.memberId)}>{selectedBaristas.includes(m?.memberId) ? <CheckCircle2 size={18} className="text-[#FDB813]"/> : <div className="w-4 h-4 border-2 border-amber-100 rounded-md mx-auto"></div>}</button></td>
-                                    <td className="py-4 px-4"><div className="flex items-center gap-4"><img src={getDirectLink(m?.photoUrl) || `https://ui-avatars.com/api/?name=${m?.name || 'User'}&background=FDB813&color=3E2723`} className="w-8 h-8 rounded-full object-cover border-2 border-[#3E2723]" alt="avatar" /><div className="min-w-0"><p className="font-black text-xs truncate">{m?.name || 'Unknown'} {m?.role === 'superadmin' && <ShieldCheck size={12} className="inline text-purple-600"/>}</p><p className="text-[8px] opacity-60 truncate">"{m?.nickname || m?.program || ''}"</p><div className="flex flex-wrap gap-1 mt-1">{Array.isArray(m?.accolades) && m.accolades.map((acc, i) => (<span key={i} title={acc} className="text-[8px] bg-yellow-100 text-yellow-700 px-1 rounded cursor-help">🏆</span>))}</div></div></div></td>
+                                    <td className="py-4 px-4"><div className="flex items-center gap-4"><img src={avatarSrc(m)} className="w-8 h-8 rounded-full object-cover border-2 border-[#3E2723]" alt="avatar" /><div className="min-w-0"><p className="font-black text-xs truncate">{m?.name || 'Unknown'} {m?.role === 'superadmin' && <ShieldCheck size={12} className="inline text-purple-600"/>}</p><p className="text-[8px] opacity-60 truncate">"{m?.nickname || m?.program || ''}"</p><div className="flex flex-wrap gap-1 mt-1">{Array.isArray(m?.accolades) && m.accolades.map((acc, i) => (<span key={i} title={acc} className="text-[8px] bg-yellow-100 text-yellow-700 px-1 rounded cursor-help">🏆</span>))}</div></div></div></td>
                                     <td className="text-center font-mono font-black text-xs">{m?.memberId || 'N/A'}{m?.studentId && <span className="block text-[8px] font-bold text-gray-400 normal-case">{m.studentId}</span>}</td>
                                     <td className="text-center"><button onClick={() => handleToggleIdLace(m)} title={m?.idLaceIssued ? ('Issued ' + formatDate(m.idLaceIssuedAt) + (m.idLaceIssuedBy ? ' by ' + m.idLaceIssuedBy : '')) : 'Mark ID lace as issued'} className={'px-2 py-1 rounded-full text-[8px] font-black uppercase ' + (m?.idLaceIssued ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400 hover:bg-amber-100 hover:text-amber-700')}>{m?.idLaceIssued ? 'Issued ✓' : 'Pending'}</button></td>
                                     <td className="text-center font-black text-[10px] uppercase">
